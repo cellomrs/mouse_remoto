@@ -19,6 +19,7 @@
 - **Apps do PC:** abra os apps web instalados no PC (YouTube, Disney+, Prime Video…) direto na TV, já maximizados.
 - **Digitar por voz ou teclado:** escreva ou fale no celular, revise e envie. Um toque em **Buscar no YouTube** faz a busca inteira no PC.
 - **Mídia:** play/pause, volume e Espaço/F para players web.
+- **Controles 🎛:** volume do PC num controle deslizante, botões próprios para YouTube e Netflix (voltar 10 s, legenda, velocidade, pular abertura…), desligar a tela, suspender, desligar e **timer para dormir**.
 - **Instala como app** no Android e iPhone, com tela sempre ligada (modo HTTPS).
 - **Ícone na bandeja** com QR Code e opção de **iniciar com o Windows**.
 - **Protegido por token:** só quem escaneou o QR Code consegue controlar o PC.
@@ -118,6 +119,7 @@ Roda sem janela de terminal. Clique no ícone da bandeja para ver o QR Code. Pel
 
 | Botões | |
 |---|---|
+| **🎛 Controles** | Volume, botões do player e energia (veja abaixo) |
 | **▦ Apps** | Lista os apps web instalados no PC. Toque para abrir na tela selecionada (maximizado, com o cursor junto); **segure** para renomear |
 | **Tela 1 / Tela 2** | Leva o cursor ao centro da tela. **Segure** para renomear (ex.: "TV") |
 | **🔓 Travar** | Prende o cursor na tela selecionada |
@@ -140,6 +142,17 @@ O botão **⌨ 🎤** abre um campo de texto no celular. Escreva com o teclado o
 **Substituir o texto que já está no campo do PC** (ligado por padrão) apaga antes o que já estava escrito no campo (Ctrl+A).
 
 **Voz:** usa o reconhecimento de voz do Chrome, em português. Precisa do modo `--https` (app instalado), de internet e de permissão para o microfone. Sem isso, o 🎤 do próprio teclado do celular (Gboard) também escreve no campo.
+
+## Controles (🎛)
+
+| Seção | O que tem |
+|---|---|
+| **Volume do PC** | Controle deslizante do volume do Windows (0–100%) e botão de mudo. Mostra o volume atual, inclusive quando ele muda pelos botões 🔉/🔊 ou no próprio PC |
+| **Vídeo** | Botões que mudam conforme a janela ativa no PC. **YouTube:** ⏪ 10 s, ⏯, 10 s ⏩, ±5 s, legenda, velocidade −/+, próximo vídeo, tela cheia. **Netflix:** ±10 s, ⏯, pular abertura, tela cheia. **Outros** (Prime Video, Disney+…): ←/→, Espaço, tela cheia. Os botões de avançar e voltar repetem se você segurar |
+| **Energia** | 🖥 **Desligar tela** (apaga a TV/monitor; mexer o mouse religa), 🌙 **Suspender** e 🔌 **Desligar** o PC (pedem confirmação) |
+| **Timer para dormir** | Escolha Suspender ou Desligar e o tempo (15 min a 2 h). O timer roda no PC: vale mesmo com o celular bloqueado. O tempo restante aparece no topo do app (⏲); toque em **Cancelar** para desfazer |
+
+Os botões de vídeo mandam teclas para a **janela ativa** do PC. Se não funcionarem, toque uma vez no vídeo pelo touchpad para dar foco ao player.
 
 ## Apps do PC
 

@@ -113,6 +113,14 @@ function connect() {
       renderApps();
     } else if (msg.type === "app_launched") {
       onAppLaunched(msg);
+    } else if (msg.type === "volume") {
+      onVolume(msg);
+    } else if (msg.type === "foreground") {
+      onForeground(msg);
+    } else if (msg.type === "timer") {
+      onTimer(msg);
+    } else if (msg.type === "power_ok") {
+      onPowerOk(msg);
     }
   };
 
@@ -318,7 +326,7 @@ for (const btn of document.querySelectorAll(".mbtn")) {
 }
 
 // ---------- Teclas e mídia ----------
-for (const btn of document.querySelectorAll("[data-key], [data-media]")) {
+function bindKeyButton(btn) {
   const msg = btn.dataset.key
     ? { type: "key", key: btn.dataset.key }
     : { type: "media", command: btn.dataset.media };
@@ -342,6 +350,7 @@ for (const btn of document.querySelectorAll("[data-key], [data-media]")) {
   btn.addEventListener("pointerleave", stop);
   btn.addEventListener("contextmenu", (e) => e.preventDefault());
 }
+document.querySelectorAll("[data-key], [data-media]").forEach(bindKeyButton);
 
 // ---------- Digitar no PC (teclado do celular ou voz) ----------
 // O texto é composto e revisado no celular e enviado de uma vez (type_text).
@@ -680,6 +689,186 @@ function renameApp(a) {
 
 $("apps-btn").addEventListener("click", openApps);
 $("apps-close").addEventListener("click", closeApps);
+
+// ---------- Controles: volume, vídeo e energia ----------
+const ctlPanel = $("ctl-panel");
+const volInput = $("vol");
+const volValue = $("vol-value");
+const volMute = $("vol-mute");
+
+function openCtl() {
+  ctlPanel.hidden = false;
+  send({ type: "get_status" });
+}
+$("ctl-btn").addEventListener("click", openCtl);
+$("ctl-close").addEventListener("click", () => { ctlPanel.hidden = true; });
+
+// Volume: enquanto o dedo está no controle, ignora as leituras do PC (evita "pulos").
+let volume = null;
+let volTouchedAt = 0;
+let volSendTimer = null;
+
+function renderVolume() {
+  if (!volume) {
+    volValue.textContent = "–";
+    return;
+  }
+  if (performance.now() - volTouchedAt > 800) volInput.value = volume.level;
+  volValue.textContent = volume.muted ? "mudo" : `${volInput.value}%`;
+  volMute.textContent = volume.muted ? "🔇" : "🔊";
+  volMute.classList.toggle("sel", volume.muted);
+}
+
+function onVolume(msg) {
+  volume = { level: msg.level, muted: msg.muted };
+  renderVolume();
+}
+
+volInput.addEventListener("input", () => {
+  volTouchedAt = performance.now();
+  volValue.textContent = `${volInput.value}%`;
+  if (volSendTimer) return;   // no máximo ~12 envios por segundo
+  volSendTimer = setTimeout(() => {
+    volSendTimer = null;
+    send({ type: "set_volume", level: Number(volInput.value) });
+  }, 80);
+});
+volInput.addEventListener("change", () => {
+  volTouchedAt = performance.now();
+  send({ type: "set_volume", level: Number(volInput.value) });
+});
+volMute.addEventListener("click", () => {
+  haptic();
+  send({ type: "set_volume", muted: !(volume && volume.muted) });
+});
+
+// Vídeo: atalhos de teclado do player da janela ativa no PC.
+// [rótulo, tecla, repetir ao segurar]
+const VIDEO_PROFILES = {
+  youtube: [
+    ["⏪ 10s", "j", true], ["⏯", "k"], ["10s ⏩", "l", true],
+    ["◀ 5s", "left", true], ["Legenda", "c"], ["5s ▶", "right", true],
+    ["Vel. −", "speed_down"], ["Próximo ⏭", "next_video"], ["Vel. +", "speed_up"],
+    ["⛶ Tela cheia", "f"], ["Sair (Esc)", "esc"],
+  ],
+  netflix: [
+    ["⏪ 10s", "left", true], ["⏯", "space"], ["10s ⏩", "right", true],
+    ["Pular abertura", "s"], ["⛶ Tela cheia", "f"], ["Sair (Esc)", "esc"],
+  ],
+  generic: [
+    ["⏪ Voltar", "left", true], ["⏯", "space"], ["Avançar ⏩", "right", true],
+    ["⛶ Tela cheia", "f"], ["Sair (Esc)", "esc"],
+  ],
+};
+const videoGrid = $("video-grid");
+let videoProfile = null;
+
+function renderVideo(app, name) {
+  const profile = VIDEO_PROFILES[app] ? app : "generic";
+  $("video-app").textContent = name ? `· ${name}` : "· genérico";
+  $("video-hint").textContent = name
+    ? `Agindo na janela do ${name} no PC.`
+    : "Nenhum player reconhecido na janela ativa do PC (YouTube, Netflix, Prime Video, Disney+). " +
+      "Os botões mandam as teclas padrão dos players.";
+  if (profile === videoProfile) return;
+  videoProfile = profile;
+  videoGrid.replaceChildren();
+  for (const [label, key, repeat] of VIDEO_PROFILES[profile]) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.dataset.key = key;
+    if (repeat) b.dataset.repeat = "";
+    bindKeyButton(b);
+    videoGrid.append(b);
+  }
+}
+renderVideo(null, "");
+
+function onForeground(msg) {
+  renderVideo(msg.app, msg.name);
+}
+
+// Energia e timer para dormir.
+const ACTION_NAMES = { sleep: "Suspender", shutdown: "Desligar" };
+let timerAction = store("timerAction") === "shutdown" ? "shutdown" : "sleep";
+let timerEnds = 0;
+let timerActive = null;   // ação do timer ativo no PC
+let timerTick = null;
+const timerBadge = $("timer-badge");
+
+function renderTimerAction() {
+  for (const b of $("timer-action").children) {
+    b.classList.toggle("sel", b.dataset.action === timerAction);
+  }
+}
+renderTimerAction();
+for (const b of $("timer-action").children) {
+  b.addEventListener("click", () => {
+    timerAction = b.dataset.action;
+    store("timerAction", timerAction);
+    renderTimerAction();
+  });
+}
+for (const b of $("timer-presets").children) {
+  b.addEventListener("click", () => {
+    haptic(20);
+    send({ type: "set_timer", minutes: Number(b.dataset.min), action: timerAction });
+  });
+}
+$("timer-cancel").addEventListener("click", () => send({ type: "set_timer", minutes: 0 }));
+
+function fmtRemaining(sec) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return h ? `${h}h${String(m).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function updateTimer() {
+  const left = Math.max(0, Math.round((timerEnds - Date.now()) / 1000));
+  if (!timerEnds) {
+    clearInterval(timerTick);
+    timerTick = null;
+    $("timer-state").hidden = true;
+    timerBadge.hidden = true;
+    return;
+  }
+  $("timer-text").textContent = `${ACTION_NAMES[timerActive]} em ${fmtRemaining(left)}`;
+  $("timer-state").hidden = false;
+  timerBadge.textContent = `⏲ ${left >= 60 ? Math.ceil(left / 60) + " min" : left + " s"}`;
+  timerBadge.hidden = false;
+}
+
+function onTimer(msg) {
+  timerActive = msg.action;
+  // O servidor manda o tempo restante (não um horário): imune a relógios diferentes.
+  timerEnds = msg.action ? Date.now() + msg.remaining * 1000 : 0;
+  if (timerEnds && !timerTick) timerTick = setInterval(updateTimer, 1000);
+  updateTimer();
+}
+
+$("pw-monitor").addEventListener("click", () => {
+  haptic(20);
+  send({ type: "power", action: "monitor_off" });
+});
+$("pw-sleep").addEventListener("click", () => {
+  if (confirm("Suspender o PC agora?")) send({ type: "power", action: "sleep" });
+});
+$("pw-shutdown").addEventListener("click", () => {
+  if (confirm("Desligar o PC agora?")) send({ type: "power", action: "shutdown" });
+});
+
+function onPowerOk(msg) {
+  const text = { monitor_off: "Tela desligada", sleep: "Suspendendo o PC…",
+                 shutdown: "Desligando o PC…" }[msg.action];
+  if (text) {
+    statusText.textContent = text;
+    setTimeout(() => {
+      if (ws && ws.readyState === WebSocket.OPEN) statusText.textContent = "Conectado";
+    }, 3000);
+  }
+  if (msg.action !== "monitor_off") ctlPanel.hidden = true;
+}
 
 // ---------- Tela cheia e Wake Lock ----------
 const fsBtn = $("fullscreen");

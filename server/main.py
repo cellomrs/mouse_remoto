@@ -30,6 +30,7 @@ from pynput.mouse import Controller  # noqa: E402
 
 import apps as pwa  # noqa: E402
 import monitor_manager as mm  # noqa: E402
+import pc_control as pc  # noqa: E402
 from input_controller import InputSession  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,6 +40,9 @@ TOKEN_FILE = Path(__file__).resolve().parent / "token.txt"
 MAX_MOVE = 2000.0   # px por mensagem; descarta valores absurdos
 MAX_SCROLL = 50.0   # entalhes por mensagem
 MONITOR_POLL_S = 3  # intervalo para detectar TV ligada/desligada
+STATUS_POLL_S = 1   # volume e app em primeiro plano
+MAX_TIMER_MIN = 600
+TIMER_ACTIONS = ("sleep", "shutdown")
 
 mouse = Controller()
 keyboard = KeyboardController()
@@ -51,6 +55,45 @@ setup_app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 TOKEN = ""
 ACTIVE: set[WebSocket] = set()             # conexões autenticadas
 SERVER_LOOP: asyncio.AbstractEventLoop | None = None
+# Timer para dormir: global (continua valendo se o celular desconectar ou bloquear).
+TIMER: dict = {"task": None, "action": None, "ends": 0.0}
+
+
+async def broadcast(obj: dict) -> None:
+    text = json.dumps(obj)
+    for ws in list(ACTIVE):
+        try:
+            await ws.send_text(text)
+        except Exception:
+            pass
+
+
+def timer_payload() -> dict:
+    if TIMER["task"] is None:
+        return {"type": "timer", "action": None, "remaining": 0}
+    remaining = TIMER["ends"] - asyncio.get_running_loop().time()
+    return {"type": "timer", "action": TIMER["action"], "remaining": max(0, round(remaining))}
+
+
+async def _run_timer(seconds: float, action: str) -> None:
+    await asyncio.sleep(seconds)
+    TIMER["task"] = None
+    await broadcast(timer_payload())
+    print(f"[timer] executando: {action}")
+    await pc.call(pc.power, action)
+
+
+async def set_timer(minutes: float, action: str | None) -> None:
+    """minutes <= 0 ou action None cancela o timer."""
+    if TIMER["task"] is not None:
+        TIMER["task"].cancel()
+        TIMER["task"] = None
+    if action in TIMER_ACTIONS and minutes > 0:
+        seconds = min(minutes, MAX_TIMER_MIN) * 60
+        TIMER.update(action=action, ends=asyncio.get_running_loop().time() + seconds,
+                     task=asyncio.create_task(_run_timer(seconds, action)))
+        print(f"[timer] {action} em {minutes:g} min")
+    await broadcast(timer_payload())
 
 
 def load_token(regenerate: bool) -> str:
@@ -197,11 +240,39 @@ async def ws_endpoint(ws: WebSocket) -> None:
         await send({"type": "app_launched", "app": app_id,
                     "ok": result["ok"], "placed": result["placed"]})
 
+    last_status: dict = {}
+    poke = asyncio.Event()   # pede releitura imediata do volume (ex.: após 🔉/🔊)
+
+    async def send_status(force: bool = False) -> None:
+        """Envia volume e app em primeiro plano quando mudam."""
+        volume = await pc.call(pc.get_volume)
+        fg = await pc.call(pc.foreground_app)
+        if force or volume != last_status.get("volume"):
+            last_status["volume"] = volume
+            if volume is not None:
+                await send({"type": "volume", **volume})
+        if force or fg != last_status.get("fg"):
+            last_status["fg"] = fg
+            await send({"type": "foreground", **fg})
+
+    async def watch_status() -> None:
+        while True:
+            try:
+                await asyncio.wait_for(poke.wait(), STATUS_POLL_S)
+                await asyncio.sleep(0.15)   # dá tempo do Windows aplicar a tecla
+            except asyncio.TimeoutError:
+                pass
+            poke.clear()
+            await send_status()
+
     await send({"type": "hello"})
     await send_monitors()
     await send_lock_state()
     await send_apps()
+    await send_status(force=True)
+    await send(timer_payload())
     watcher = asyncio.create_task(watch_monitors())
+    status_watcher = asyncio.create_task(watch_status())
     launches: set[asyncio.Task] = set()
 
     try:
@@ -224,7 +295,37 @@ async def ws_endpoint(ws: WebSocket) -> None:
             elif kind == "ping":
                 await send({"type": "pong", "t": msg.get("t")})
             elif kind == "media":
-                session.media(str(msg.get("command", "")))
+                command = str(msg.get("command", ""))
+                session.media(command)
+                if command.startswith("volume") or command == "mute":
+                    poke.set()
+            elif kind == "get_status":
+                await send_status(force=True)
+                await send(timer_payload())
+            elif kind == "set_volume":
+                level = msg.get("level")
+                muted = msg.get("muted")
+                volume = await pc.call(
+                    pc.set_volume,
+                    _num(level, 100) if level is not None else None,
+                    bool(muted) if muted is not None else None,
+                )
+                if volume is not None:
+                    last_status["volume"] = volume
+                    await send({"type": "volume", **volume})
+            elif kind == "power":
+                action = msg.get("action")
+                if action in pc.POWER_ACTIONS:
+                    print(f"[energia] {action}")
+                    if action != "monitor_off":
+                        await set_timer(0, None)
+                    await send({"type": "power_ok", "action": action})
+                    # Sem esperar: SetSuspendState só retorna quando o PC acorda.
+                    task = asyncio.create_task(pc.call(pc.power, action))
+                    launches.add(task)
+                    task.add_done_callback(launches.discard)
+            elif kind == "set_timer":
+                await set_timer(_num(msg.get("minutes"), MAX_TIMER_MIN), msg.get("action"))
             elif kind == "key":
                 session.key(str(msg.get("key", "")))
             elif kind == "text":
@@ -279,6 +380,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
     finally:
         ACTIVE.discard(ws)
         watcher.cancel()
+        status_watcher.cancel()
         for task in launches:
             task.cancel()
         session.release_all()

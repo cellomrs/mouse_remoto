@@ -2,7 +2,7 @@
 // Estratégia "rede primeiro": o app sempre pega a versão mais nova do PC;
 // o cache só serve para abrir a tela mesmo com o servidor desligado
 // (o app então fica em "Reconectando…" até o PC voltar).
-const CACHE = "mouse-remoto-v4";
+const CACHE = "mouse-remoto-v5";
 const SHELL = [
   "/", "/index.html", "/styles.css", "/app.js", "/manifest.json",
   "/icons/icon-192.png", "/icons/icon-512.png",

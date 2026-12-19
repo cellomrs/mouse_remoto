@@ -39,6 +39,20 @@ _KEYS = {
     "up": Key.up,
     "down": Key.down,
     "f": "f",
+    # Atalhos de players web (YouTube: J/K/L, C = legenda; Netflix: S = pular abertura).
+    "c": "c",
+    "j": "j",
+    "k": "k",
+    "l": "l",
+    "m": "m",
+    "s": "s",
+}
+
+# Combinações com Shift (YouTube: Shift+N próximo vídeo, Shift+. / Shift+, velocidade).
+_COMBOS = {
+    "next_video": (Key.shift, "n"),
+    "speed_up": (Key.shift, "."),
+    "speed_down": (Key.shift, ","),
 }
 
 MAX_TEXT = 500
@@ -137,6 +151,10 @@ class InputSession:
         key = _KEYS.get(name)
         if key is not None:
             self._kb.tap(key)
+        elif name in _COMBOS:
+            modifier, key = _COMBOS[name]
+            with self._kb.pressed(modifier):
+                self._kb.tap(key)
 
     def text(self, value: str) -> None:
         if value:

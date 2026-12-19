@@ -240,3 +240,26 @@ button:active, button.held { background: var(--accent); border-color: var(--acce
 .banner span { flex: 1; }
 .banner a { color: #fff; font-weight: 600; white-space: nowrap; }
 .banner-close { width: 32px; height: 32px; flex: none; padding: 0; }
+
+/* Painel de controles (volume, vídeo, energia) */
+.ctl-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 16px; }
+.ctl-body h3 { margin: 12px 0 0; font-size: 14px; font-weight: 600; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .04em; }
+.ctl-sub { text-transform: none; letter-spacing: 0; color: var(--text); font-weight: 400; }
+.ctl-body .row { display: flex; gap: 8px; }
+.ctl-body .row button { flex: 1; min-width: 0; height: 48px; padding: 0 4px; }
+.ctl-label { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+.vol-row { display: flex; align-items: center; gap: 12px; }
+.vol-row input { flex: 1; height: 40px; accent-color: var(--accent); }
+.vol-mute { width: 52px; height: 48px; font-size: 20px; flex: none; }
+.vol-value { width: 52px; text-align: right; font-variant-numeric: tabular-nums; font-size: 16px; }
+.video-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.video-grid button { height: 52px; font-size: 15px; padding: 0 4px; }
+button.sel { border-color: var(--accent); color: #fff; background: #2a3a66; }
+.timer-state { display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  border: 1px solid var(--accent); border-radius: 12px; background: #1c2540; }
+.timer-state[hidden] { display: none; }
+.timer-state span { flex: 1; }
+.timer-state button { height: 40px; padding: 0 14px; }
+.timer-badge { color: var(--warn); font-size: 13px; white-space: nowrap; }
+.timer-badge[hidden] { display: none; }

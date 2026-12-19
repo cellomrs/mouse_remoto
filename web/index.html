@@ -12,19 +12,21 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
   <header class="bar top">
     <div class="status" id="status">
       <span class="dot"></span><span id="status-text">Conectando…</span>
       <span class="latency" id="latency"></span>
+      <span class="timer-badge" id="timer-badge" hidden></span>
     </div>
     <label class="sens">
       Sens.
       <input type="range" id="sens" min="0.5" max="4" step="0.1" value="1.5">
     </label>
     <button class="icon" id="apps-btn" title="Apps do PC" aria-label="Apps do PC">▦</button>
+    <button class="icon" id="ctl-btn" title="Volume, vídeo e energia" aria-label="Controles">🎛</button>
     <button class="icon" id="fullscreen" title="Tela cheia" aria-label="Tela cheia">⛶</button>
   </header>
 
@@ -41,6 +43,52 @@
       <b>⋮ › Transmitir, salvar e compartilhar › Instalar página como app</b>.
     </p>
     <p class="apps-hint">Toque para abrir na tela selecionada · segure para renomear</p>
+  </section>
+
+  <!-- Controles: volume do Windows, atalhos do player em primeiro plano e energia. -->
+  <section class="apps-panel" id="ctl-panel" hidden aria-label="Controles">
+    <div class="apps-head">
+      <strong>Controles</strong>
+      <span class="apps-target"></span>
+      <button class="icon" id="ctl-close" aria-label="Fechar">✕</button>
+    </div>
+    <div class="ctl-body">
+      <h3>Volume do PC</h3>
+      <div class="vol-row">
+        <button id="vol-mute" class="vol-mute" aria-label="Mudo">🔊</button>
+        <input type="range" id="vol" min="0" max="100" step="1" value="0" aria-label="Volume">
+        <span class="vol-value" id="vol-value">–</span>
+      </div>
+
+      <h3>Vídeo <span class="ctl-sub" id="video-app"></span></h3>
+      <div class="video-grid" id="video-grid"></div>
+      <p class="type-hint" id="video-hint"></p>
+
+      <h3>Energia</h3>
+      <div class="row">
+        <button id="pw-monitor">🖥 Desligar tela</button>
+        <button id="pw-sleep">🌙 Suspender</button>
+        <button id="pw-shutdown">🔌 Desligar</button>
+      </div>
+      <div class="timer-state" id="timer-state" hidden>
+        <span>⏲ <b id="timer-text"></b></span>
+        <button id="timer-cancel">Cancelar</button>
+      </div>
+      <p class="ctl-label">Timer para dormir:</p>
+      <div class="row seg" id="timer-action">
+        <button data-action="sleep" class="sel">🌙 Suspender</button>
+        <button data-action="shutdown">🔌 Desligar</button>
+      </div>
+      <div class="row" id="timer-presets">
+        <button data-min="15">15 min</button>
+        <button data-min="30">30</button>
+        <button data-min="60">1 h</button>
+        <button data-min="90">1h30</button>
+        <button data-min="120">2 h</button>
+      </div>
+      <p class="type-hint">O timer roda no PC: vale mesmo com o celular bloqueado ou desligado.
+        “Desligar tela” apaga a TV/monitor; mexer o mouse religa.</p>
+    </div>
   </section>
 
   <div class="banner" id="cert-banner" hidden>
@@ -124,6 +172,6 @@
     </div>
   </footer>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

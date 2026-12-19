@@ -99,6 +99,7 @@ Conexão: `ws(s)://<ip>:<porta>/ws?token=<token>`. Mensagens em JSON compacto.
 
 // Teclas (novo) — space e f controlam players web (YouTube/Netflix)
 { "type": "key", "key": "space" }  // enter, backspace, esc, tab, left, right, up, down, f
+// atalhos de players: c, j, k, l, m, s; combinações com Shift: next_video, speed_up, speed_down
 
 // Texto digitado (novo) — máx. 500 caracteres por mensagem
 { "type": "text", "value": "matrix" }
@@ -113,6 +114,12 @@ Conexão: `ws(s)://<ip>:<porta>/ws?token=<token>`. Mensagens em JSON compacto.
 // Apps do PC (PWAs do Chrome/Edge) (novo)
 { "type": "get_apps" }
 { "type": "launch_app", "app": "agimnkijcaahngcdmfeangaknmldooml", "monitor": "\\\\.\\DISPLAY2" }  // monitor opcional
+
+// Painel Controles (novo)
+{ "type": "get_status" }                          // reenvia volume, foreground e timer
+{ "type": "set_volume", "level": 40 }             // 0–100 (tira do mudo); ou { "muted": true }
+{ "type": "power", "action": "monitor_off" }      // monitor_off | sleep | shutdown
+{ "type": "set_timer", "minutes": 30, "action": "sleep" }  // sleep | shutdown; minutes 0 = cancelar (máx. 600)
 ```
 
 ### PC → Celular (novo)
@@ -126,8 +133,12 @@ Conexão: `ws(s)://<ip>:<porta>/ws?token=<token>`. Mensagens em JSON compacto.
 { "type": "pong", "t": 12345.6 }
 { "type": "apps", "list": [ { "id": "agimnkijcaahngcdmfeangaknmldooml", "name": "YouTube", "icon": "data:image/png;base64,…" } ] }
 { "type": "app_launched", "app": "agimnkijcaahngcdmfeangaknmldooml", "ok": true, "placed": true }
+{ "type": "volume", "level": 38, "muted": false }
+{ "type": "foreground", "app": "youtube", "name": "YouTube" }   // app: youtube | netflix | prime | disney | null
+{ "type": "timer", "action": "sleep", "remaining": 1800 }         // segundos; action null = sem timer
+{ "type": "power_ok", "action": "sleep" }
 ```
-Ao conectar, o servidor envia `hello`, `monitors`, `lock_state` e `apps`. `monitors` é reenviado sempre que a configuração de telas muda.
+Ao conectar, o servidor envia `hello`, `monitors`, `lock_state`, `apps`, `volume`, `foreground` e `timer`. `volume` e `foreground` são relidos a cada 1 s (e logo após 🔉/🔇/🔊) e só enviados quando mudam; `timer` vai para **todos** os celulares conectados. `monitors` é reenviado sempre que a configuração de telas muda.
 
 ### Códigos de fechamento
 | Código | Significado | Comportamento do app |
@@ -155,6 +166,7 @@ mouse_remoto/
 │   ├── input_controller.py  # pynput: movimento/rolagem fracionários, cliques, teclado, mídia, DPI
 │   ├── monitor_manager.py   # screeninfo: lista, centro, clamp da trava
 │   ├── apps.py              # PWAs instalados: leitura de .lnk, ícones, abrir e maximizar na tela
+│   ├── pc_control.py        # Volume do Windows (Core Audio via ctypes), janela ativa, energia
 │   ├── certs.py             # CA local + certificado do servidor (--https)
 │   ├── tray.py              # Ícone na bandeja + janela do QR Code
 │   ├── autostart.py         # Iniciar com o Windows (registro HKCU\...\Run)
@@ -205,6 +217,12 @@ Parâmetros (em `web/app.js`): toque ≤ 250 ms e ≤ 8 px; janela de arraste 30
 * **Posicionamento:** antes de abrir, o servidor guarda as janelas do Chrome/Edge visíveis; depois espera **até 20 s** por uma janela nova (ou por uma janela do navegador que passe a ficar em primeiro plano). Encontrada, ela é restaurada, movida para o monitor de destino e maximizada (`SetWindowPos` + `ShowWindow`), e o cursor vai para o centro desse monitor. Monitor de destino: o pedido → a tela travada → a tela onde está o cursor.
 * **Medido:** o Chrome leva de ~5 s a ~9 s para mostrar a janela de um PWA neste PC. Uma versão anterior, com 8 s de limite e uma busca pelo título como último recurso, chegou a mover a janela errada; a busca pelo título foi removida: sem uma janela identificada com certeza, nada é movido (`placed: false`).
 * Chamar o mesmo app de novo abre **outra** janela (comportamento do Chrome para esses PWAs).
+
+### Controles (botão 🎛 na barra superior) (novo)
+* **Volume:** controle deslizante e mudo do dispositivo de saída padrão do Windows (`IAudioEndpointVolume`, Core Audio, chamado por `ctypes`/COM numa thread dedicada, sem `pycaw`). O dispositivo é reaberto a cada leitura, porque o padrão pode mudar (ex.: som pela TV/HDMI). Enquanto o dedo está no controle, o celular ignora as leituras do PC por 0,8 s, para não "pular".
+* **Vídeo:** o servidor identifica o player pelo **título da janela em primeiro plano** (YouTube, Netflix, Prime Video, Disney+) e envia só o perfil, não o título. O celular mostra os botões do perfil (atalhos de teclado de cada site); sem perfil, botões genéricos (←/→, Espaço, F, Esc).
+* **Energia:** desligar a tela (`SC_MONITORPOWER`), suspender (`SetSuspendState`) e desligar (`shutdown /s /t 0`); suspender e desligar pedem confirmação no celular.
+* **Timer para dormir:** fica no **servidor** (global, não por conexão), então continua valendo com o celular bloqueado ou desconectado. O celular recebe o tempo restante em segundos (não um horário, para não depender do relógio do celular) e faz a contagem localmente; o tempo aparece também na barra superior (⏲). Suspender ou desligar na hora cancela o timer.
 
 ### Barra de telas (só aparece com 2+ monitores)
 * `[Tela 1] [Tela 2] … [🔓 Travar]` — ver seção 2.
@@ -296,6 +314,7 @@ Fluxo:
 
 * **Token de acesso:** 96 bits aleatórios (`secrets.token_urlsafe(12)`), salvo em `server/token.txt`, comparado em tempo constante. Vai no QR Code; no celular, fica no `localStorage` e é removido da barra de endereço.
 * **Origin:** conexões WebSocket vindas de páginas de outros sites são recusadas (impede que um site aberto no celular controle o PC).
+* **Energia e volume:** só ações fixas (`monitor_off`, `sleep`, `shutdown`; timer só com `sleep`/`shutdown`); qualquer outro valor é ignorado. O comando `shutdown` é montado no servidor, sem nada vindo do celular.
 * **Abrir apps — lista fechada:** o celular envia só o `app-id`; o servidor abre apenas atalhos da lista que ele mesmo descobriu no menu Iniciar. Nenhum caminho, comando ou argumento vem do celular (testado: um caminho de executável no lugar do id é recusado com `ok: false`).
 * **Troca de token:** pelo menu da bandeja ou `--new-token`; celulares com o token antigo são desconectados com `4401`.
 * **CA local restrita (Name Constraints):** a CA só pode emitir certificados para `localhost`, o nome deste PC e IPs privados (`10/8`, `172.16/12`, `192.168/16`, `127/8`). Mesmo que `server/certs/ca.key` vaze, não serve para falsificar sites da internet no celular. Testado: um certificado para `www.google.com` assinado pela CA é rejeitado.
@@ -327,6 +346,9 @@ Fluxo:
 ### Ainda não testado em aparelho real
 * Instalação do certificado pela página HTTP de configuração e instalação como app (a primeira tentativa, pela página HTTPS, foi bloqueada pelo Chrome e motivou a página HTTP).
 * iPhone (Safari, certificado, teclado).
+
+### Testado só no PC (falta o teste no celular)
+* Painel Controles: volume (leitura, ajuste, mudo e restauração), timer global visto por dois clientes, cancelamento e rejeição de ações inválidas, pelo WebSocket. Suspender, desligar e desligar a tela **não** foram executados nos testes.
 
 ### Ideias futuras
 * Clique do meio e rolagem horizontal dedicada.
