@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 import sys
+import time
 
 from pynput.keyboard import Controller as KeyboardController
 from pynput.keyboard import Key
@@ -140,6 +141,32 @@ class InputSession:
     def text(self, value: str) -> None:
         if value:
             self._kb.type(value[:MAX_TEXT])
+
+    def select_all(self) -> None:
+        with self._kb.pressed(Key.ctrl):
+            self._kb.tap("a")
+
+    def type_text(self, value: str, replace: bool = False, enter: bool = False,
+                  search: bool = False) -> None:
+        """Digita um texto composto no celular, com etapas opcionais.
+
+        search:  aperta "/" antes (atalho de busca do YouTube e de outros sites)
+        replace: Ctrl+A antes de digitar, para substituir o que já está no campo
+        enter:   aperta Enter no fim
+        Bloqueante (tem pausas curtas para a página reagir): chamar fora do event loop.
+        """
+        value = value[:MAX_TEXT]
+        if search:
+            self._kb.tap("/")
+            time.sleep(0.3)   # a página leva um instante para focar a caixa de busca
+        if replace or search:
+            self.select_all()
+            time.sleep(0.05)
+        if value:
+            self._kb.type(value)
+        if enter:
+            time.sleep(0.05)
+            self._kb.tap(Key.enter)
 
     def release_all(self) -> None:
         """Chamado ao desconectar: nunca deixar um botão preso no PC."""

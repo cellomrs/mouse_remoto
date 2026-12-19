@@ -231,6 +231,15 @@ async def ws_endpoint(ws: WebSocket) -> None:
                 value = msg.get("value")
                 if isinstance(value, str):
                     session.text(value)
+            elif kind == "type_text":
+                value = msg.get("value")
+                if isinstance(value, str):
+                    # Em outra thread (tem pausas), mas aguardando: mantém a ordem
+                    # das mensagens seguintes.
+                    await asyncio.to_thread(
+                        session.type_text, value,
+                        bool(msg.get("replace")), bool(msg.get("enter")), bool(msg.get("search")),
+                    )
             elif kind == "get_apps":
                 await send_apps()
             elif kind == "launch_app":

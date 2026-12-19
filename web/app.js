@@ -343,54 +343,146 @@ for (const btn of document.querySelectorAll("[data-key], [data-media]")) {
   btn.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
-// ---------- Teclado do celular ----------
-// O texto vai para um <input> invisível. A cada mudança, comparamos com o valor
-// anterior e enviamos apenas a diferença (backspaces + texto novo). Isso funciona
-// com autocorretor e teclados que "compõem" palavras (Gboard), onde keydown
-// chega sem a tecla real (keyCode 229).
-const kbd = $("kbd");
+// ---------- Digitar no PC (teclado do celular ou voz) ----------
+// O texto é composto e revisado no celular e enviado de uma vez (type_text).
+const typePanel = $("type-panel");
+const typeText = $("type-text");
+const typeStatus = $("type-status");
+const typeReplace = $("type-replace");
+const micBtn = $("mic-btn");
 const kbdBtn = $("kbd-btn");
-const SENTINEL = " ";   // permite detectar backspace com o campo "vazio"
-let kbdPrev = SENTINEL;
-let composing = false;
 
-function kbdReset() {
-  kbd.value = SENTINEL;
-  kbdPrev = SENTINEL;
-  try { kbd.setSelectionRange(1, 1); } catch { /* ignore */ }
+function setTypeStatus(text, isError = false) {
+  typeStatus.textContent = text;
+  typeStatus.classList.toggle("err", isError);
 }
 
-kbdBtn.addEventListener("pointerdown", (e) => e.preventDefault());
-kbdBtn.addEventListener("click", () => {
-  if (document.activeElement === kbd) {
-    kbd.blur();
+function openType() {
+  typePanel.hidden = false;
+  setTypeStatus("");
+  typeText.focus();   // abre o teclado do celular (precisa vir de um toque)
+}
+
+function closeType() {
+  stopListening();
+  typeText.blur();
+  typePanel.hidden = true;
+}
+
+function sendTyped({ enter = false, search = false } = {}) {
+  const value = typeText.value.trim();
+  if (!value && !search) {
+    setTypeStatus("Digite ou fale algo primeiro.", true);
+    return;
+  }
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    setTypeStatus("Sem conexão com o PC.", true);
+    return;
+  }
+  stopListening();
+  send({ type: "type_text", value, replace: search || typeReplace.checked, enter, search });
+  haptic(20);
+  typeText.value = "";
+  if (enter || search) {
+    closeType();      // volta para o touchpad para navegar nos resultados
   } else {
-    kbdReset();
-    kbd.focus();
+    setTypeStatus("Enviado.");
+  }
+}
+
+kbdBtn.addEventListener("click", openType);
+$("type-close").addEventListener("click", closeType);
+$("type-clear").addEventListener("click", () => {
+  typeText.value = "";
+  setTypeStatus("");
+  typeText.focus();
+});
+$("send-search").addEventListener("click", () => sendTyped({ search: true, enter: true }));
+$("send-text").addEventListener("click", () => sendTyped());
+$("send-enter").addEventListener("click", () => sendTyped({ enter: true }));
+store("typeReplace") === "0" && (typeReplace.checked = false);
+typeReplace.addEventListener("change", () => store("typeReplace", typeReplace.checked ? "1" : "0"));
+
+typeText.addEventListener("keydown", (e) => {
+  // Tecla "enviar" do teclado do celular = Enviar + Enter.
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    sendTyped({ enter: true });
   }
 });
-kbd.addEventListener("focus", () => kbdBtn.setAttribute("aria-pressed", "true"));
-kbd.addEventListener("blur", () => kbdBtn.setAttribute("aria-pressed", "false"));
-kbd.addEventListener("compositionstart", () => { composing = true; });
-kbd.addEventListener("compositionend", () => { composing = false; });
 
-kbd.addEventListener("input", () => {
-  const now = kbd.value;
-  let i = 0;
-  while (i < kbdPrev.length && i < now.length && kbdPrev[i] === now[i]) i++;
-  const deleted = kbdPrev.length - i;
-  const added = now.slice(i);
-  for (let k = 0; k < deleted; k++) send({ type: "key", key: "backspace" });
-  if (added) send({ type: "text", value: added });
-  kbdPrev = now;
-  if (!composing && (now.length === 0 || now.length > 40)) kbdReset();
-});
+// Voz: Web Speech API (no Chrome do Android, o reconhecimento é feito pelo Google
+// e precisa de internet e do modo HTTPS). Sem suporte, o 🎤 do teclado do celular
+// (Gboard) também funciona: ele escreve no campo de texto.
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
 
-kbd.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    send({ type: "key", key: "enter" });
-    kbdReset();
+const SPEECH_ERRORS = {
+  "not-allowed": "Permita o uso do microfone para este app nas configurações do Chrome.",
+  "service-not-allowed": "Reconhecimento de voz bloqueado neste navegador.",
+  "no-speech": "Não ouvi nada. Toque em Falar e tente de novo.",
+  "audio-capture": "Microfone indisponível.",
+  "network": "Sem internet: o reconhecimento de voz precisa dela.",
+  "language-not-supported": "Português não disponível no reconhecimento de voz.",
+};
+
+function stopListening() {
+  if (recognition) recognition.stop();
+}
+
+function setListening(on) {
+  micBtn.classList.toggle("listening", on);
+  micBtn.textContent = on ? "■ Parar" : "🎤 Falar";
+}
+
+micBtn.addEventListener("click", () => {
+  if (recognition) {
+    recognition.stop();
+    return;
+  }
+  if (!SpeechRec || !window.isSecureContext) {
+    setTypeStatus(
+      window.isSecureContext
+        ? "Voz não suportada aqui. Use o 🎤 do teclado do celular."
+        : "A voz precisa do modo HTTPS. Use o 🎤 do teclado do celular.",
+      true,
+    );
+    typeText.focus();
+    return;
+  }
+  const rec = new SpeechRec();
+  rec.lang = "pt-BR";
+  rec.interimResults = true;   // mostra o texto enquanto você fala
+  rec.continuous = false;      // para sozinho quando você para de falar
+  rec.maxAlternatives = 1;
+  const base = typeText.value.trim() ? typeText.value.trim() + " " : "";
+
+  rec.onresult = (e) => {
+    let text = "";
+    for (const r of e.results) text += r[0].transcript;
+    typeText.value = base + text;
+  };
+  rec.onerror = (e) => {
+    if (e.error !== "aborted") setTypeStatus(SPEECH_ERRORS[e.error] || `Erro na voz: ${e.error}`, true);
+  };
+  rec.onend = () => {
+    recognition = null;
+    setListening(false);
+    if (typeText.value.trim() && !typeStatus.classList.contains("err")) {
+      setTypeStatus("Confira o texto e toque em Buscar ou Enviar.");
+    }
+  };
+
+  setTypeStatus("Ouvindo… fale agora.");
+  setListening(true);
+  haptic(15);
+  recognition = rec;
+  try {
+    rec.start();
+  } catch {
+    recognition = null;
+    setListening(false);
+    setTypeStatus("Não foi possível iniciar o microfone.", true);
   }
 });
 

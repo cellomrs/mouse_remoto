@@ -133,19 +133,47 @@ button:active, button.held { background: var(--accent); border-color: var(--acce
 .mbtn { height: 60px !important; font-size: 16px !important; }
 #kbd-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }
 
-/* Campo invisível que recebe o teclado do celular (16px evita zoom no iOS) */
-.kbd {
+/* Painel "Digitar no PC" (fica no topo: o teclado do celular ocupa a parte de baixo) */
+.type-panel {
   position: fixed;
-  left: 0;
-  bottom: 0;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  font-size: 16px;
-  border: 0;
-  padding: 0;
-  pointer-events: none;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+           env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow-y: auto;
 }
+.type-panel[hidden] { display: none; }
+.type-body { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.type-body .row { display: flex; gap: 8px; }
+.type-body .row button { flex: 1; height: 48px; }
+.type-body textarea {
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 18px;
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  resize: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.type-body textarea:focus { outline: none; border-color: var(--accent); }
+.type-body button.big { height: 56px; font-size: 17px; font-weight: 600; }
+.type-body button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.mic.listening { background: var(--err); border-color: var(--err); color: #fff; }
+.type-status { margin: 0; min-height: 1.4em; font-size: 14px; color: var(--muted); }
+.type-status.err { color: var(--err); }
+.opt { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.opt input { width: 20px; height: 20px; accent-color: var(--accent); }
+.type-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.type-hint b { color: var(--text); }
 
 /* Painel de apps do PC (cobre a tela; fica fora do touchpad para receber toques) */
 .apps-panel {

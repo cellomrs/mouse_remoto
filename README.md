@@ -17,7 +17,8 @@
 - **Gestos:** toque = clique, dois dedos = clique direito e rolagem, toque + arrastar = segurar clique.
 - **Vários monitores:** botões para levar o cursor direto para a TV e **trava** para ele não fugir para o monitor da mesa.
 - **Apps do PC:** abra os apps web instalados no PC (YouTube, Disney+, Prime Video…) direto na TV, já maximizados.
-- **Mídia e teclado:** play/pause, volume, Espaço/F para players web e o teclado do celular para digitar no PC.
+- **Digitar por voz ou teclado:** escreva ou fale no celular, revise e envie. Um toque em **Buscar no YouTube** faz a busca inteira no PC.
+- **Mídia:** play/pause, volume e Espaço/F para players web.
 - **Instala como app** no Android e iPhone, com tela sempre ligada (modo HTTPS).
 - **Ícone na bandeja** com QR Code e opção de **iniciar com o Windows**.
 - **Protegido por token:** só quem escaneou o QR Code consegue controlar o PC.
@@ -121,10 +122,24 @@ Roda sem janela de terminal. Clique no ícone da bandeja para ver o QR Code. Pel
 | **Tela 1 / Tela 2** | Leva o cursor ao centro da tela. **Segure** para renomear (ex.: "TV") |
 | **🔓 Travar** | Prende o cursor na tela selecionada |
 | **Esc · Espaço · F** | Teclas comuns. Espaço e F controlam YouTube/Netflix (play e tela cheia) |
-| **⌨** | Abre o teclado do celular para digitar no PC |
+| **⌨ 🎤** | Abre o painel **Digitar no PC** (veja abaixo) |
 | **⏮ ⏯ ⏭ 🔉 🔇 🔊** | Teclas de mídia do sistema (Spotify, players do Windows). Segure o volume para repetir |
 | **Esquerdo · Direito** | Botões do mouse. Segure para manter pressionado |
 | **Sens.** | Sensibilidade do cursor |
+
+## Digitar no PC (teclado ou voz)
+
+O botão **⌨ 🎤** abre um campo de texto no celular. Escreva com o teclado ou toque em **🎤 Falar**, confira o texto e escolha:
+
+| Botão | O que faz no PC |
+|---|---|
+| **🔎 Buscar no YouTube** | Aperta `/` (atalho que vai para a caixa de busca), substitui o que estiver lá, digita e aperta Enter |
+| **Enviar** | Digita onde o cursor de texto estiver |
+| **Enviar + Enter** | Digita e aperta Enter. A tecla "enviar" do teclado do celular faz o mesmo |
+
+**Substituir o texto que já está no campo do PC** (ligado por padrão) apaga antes o que já estava escrito no campo (Ctrl+A).
+
+**Voz:** usa o reconhecimento de voz do Chrome, em português. Precisa do modo `--https` (app instalado), de internet e de permissão para o microfone. Sem isso, o 🎤 do próprio teclado do celular (Gboard) também escreve no campo.
 
 ## Apps do PC
 

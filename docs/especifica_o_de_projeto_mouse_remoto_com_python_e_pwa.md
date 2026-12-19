@@ -100,8 +100,12 @@ Conexão: `ws(s)://<ip>:<porta>/ws?token=<token>`. Mensagens em JSON compacto.
 // Teclas (novo) — space e f controlam players web (YouTube/Netflix)
 { "type": "key", "key": "space" }  // enter, backspace, esc, tab, left, right, up, down, f
 
-// Texto digitado no teclado do celular (novo) — máx. 500 caracteres por mensagem
+// Texto digitado (novo) — máx. 500 caracteres por mensagem
 { "type": "text", "value": "matrix" }
+
+// Texto composto no painel "Digitar no PC" (novo) — executado no PC como uma sequência:
+// search: aperta "/" e espera 0,3 s · replace: Ctrl+A · digita · enter: aperta Enter
+{ "type": "type_text", "value": "lofi para estudar", "search": true, "replace": true, "enter": true }
 
 // Medição de latência (novo)
 { "type": "ping", "t": 12345.6 }
@@ -208,13 +212,17 @@ Parâmetros (em `web/app.js`): toque ≤ 250 ms e ≤ 8 px; janela de arraste 30
 ### Barra inferior
 | Linha | Botões |
 |---|---|
-| Teclas | `Esc` · `Espaço` · `F` · `⌨` (abre o teclado do celular) |
+| Teclas | `Esc` · `Espaço` · `F` · `⌨ 🎤` (abre o painel Digitar no PC) |
 | Mídia | ⏮ ⏯ ⏭ 🔉 🔇 🔊 (segurar volume = repetir) |
 | Mouse | `Esquerdo` · `Direito` (segurar = manter pressionado) |
 
 **(revisado) Play/Pause:** a especificação original misturava a tecla de mídia com o `Espaço`. Agora são botões separados: **⏯** é a tecla de mídia do sistema (Spotify, players do Windows, funciona em segundo plano); **Espaço** e **F** são teclas comuns para players web, que precisam da janela em foco.
 
-**Teclado:** o texto vai para um `<input>` invisível; a cada mudança o app compara com o valor anterior e envia só a diferença (backspaces + texto novo). Isso funciona com autocorretor e teclados que "compõem" palavras (Gboard), onde `keydown` chega sem a tecla real (`keyCode 229`). Enter é enviado como tecla.
+**(revisado) Digitar no PC — teclado ou voz:** o botão `⌨ 🎤` abre um painel com um campo de texto **visível**: o texto é composto e revisado no celular e enviado de uma vez (`type_text`). Substitui a versão anterior, que digitava "às cegas" letra a letra num `<input>` invisível.
+* **🎤 Falar:** Web Speech API (`webkitSpeechRecognition`, `pt-BR`, resultados parciais na tela, para sozinho no fim da fala). No Chrome do Android o reconhecimento é feito pelo Google: exige contexto seguro (`--https`), internet e permissão de microfone. Sem suporte, o app orienta a usar o 🎤 do teclado do celular, que também escreve no campo.
+* **🔎 Buscar no YouTube:** `search + replace + enter` — `/` é o atalho do YouTube (e de outros sites) para focar a caixa de busca; Ctrl+A substitui a busca anterior. Fecha o painel para navegar nos resultados com o touchpad.
+* **Enviar / Enviar + Enter:** digita onde o cursor de texto do PC estiver; opção "Substituir o texto que já está no campo" (Ctrl+A antes; padrão ligado, salvo no celular). A tecla "enviar" do teclado do celular = Enviar + Enter.
+* **Testado no PC** (Bloco de Notas, digitação real pelo WebSocket): busca com `/` + substituição + Enter, substituição + Enter e envio sem substituir, com acentos.
 
 ---
 

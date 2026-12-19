@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
   <header class="bar top">
@@ -72,16 +72,43 @@
     </div>
   </main>
 
-  <!-- Recebe a digitação do teclado do celular (invisível). -->
-  <input id="kbd" class="kbd" type="text" autocomplete="off" autocapitalize="off"
-         autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Teclado">
+  <!-- Digitar no PC: compõe o texto no celular (teclado ou voz) e envia de uma vez. -->
+  <section class="type-panel" id="type-panel" hidden aria-label="Digitar no PC">
+    <div class="apps-head">
+      <strong>Digitar no PC</strong>
+      <span class="apps-target"></span>
+      <button class="icon" id="type-close" aria-label="Fechar">✕</button>
+    </div>
+    <div class="type-body">
+      <textarea id="type-text" rows="2" maxlength="500" placeholder="Digite ou toque em Falar…"
+                enterkeyhint="send" autocomplete="off" autocapitalize="sentences"></textarea>
+      <div class="row">
+        <button id="mic-btn" class="mic">🎤 Falar</button>
+        <button id="type-clear">Limpar</button>
+      </div>
+      <p class="type-status" id="type-status"></p>
+      <button id="send-search" class="primary big">🔎 Buscar no YouTube</button>
+      <div class="row">
+        <button id="send-text">Enviar</button>
+        <button id="send-enter">Enviar + Enter</button>
+      </div>
+      <label class="opt">
+        <input type="checkbox" id="type-replace" checked>
+        Substituir o texto que já está no campo do PC
+      </label>
+      <p class="type-hint">
+        “Buscar no YouTube” aperta <b>/</b> no PC (vai para a caixa de busca), digita e aperta Enter.
+        “Enviar” digita onde o cursor de texto estiver.
+      </p>
+    </div>
+  </section>
 
   <footer class="controls">
     <div class="row">
       <button data-key="esc">Esc</button>
       <button data-key="space" class="wide">Espaço</button>
       <button data-key="f" title="Tela cheia no player">F</button>
-      <button id="kbd-btn" title="Teclado">⌨</button>
+      <button id="kbd-btn" title="Digitar no PC (teclado ou voz)" aria-label="Digitar no PC">⌨ 🎤</button>
     </div>
     <div class="row">
       <button data-media="prev" aria-label="Anterior">⏮</button>
@@ -97,6 +124,6 @@
     </div>
   </footer>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
